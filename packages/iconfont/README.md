@@ -8,9 +8,9 @@
 
 ## ✨ 工具一览
 
-| 工具 | 说明 |
-|------|------|
-| `search_icons` | 按关键词搜索图标或插画。中文查询效果最佳(图标名多是中文) |
+| 工具           | 说明                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| `search_icons` | 按关键词搜索图标或插画,图标与插画都返回内联 SVG 字符串。中文查询效果最佳(图标名多是中文) |
 
 ## 🚀 快速开始
 
@@ -35,6 +35,7 @@ npx -y @dawipong/mcp-iconfont --help
 #### Claude Desktop
 
 配置文件:
+
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
@@ -90,6 +91,7 @@ claude mcp add iconfont -- npx -y @dawipong/mcp-iconfont
 #### OpenCode
 
 配置文件:
+
 - 项目级: `<project>/opencode.json`
 - 全局: `~/.config/opencode/opencode.json`
 
@@ -133,34 +135,35 @@ AI 调 `search_icons(q="房子", type="illustration")`,每条结果直接带内�
 
 ## ⚠️ iconfont 服务条款要点
 
-| 规则 | 说明 |
-|------|------|
-| **不需登录/不需 key** | 公开搜索 API 任何人都能用 |
-| **请求带 UA** | 本服务固定 `User-Agent: mcp-iconfont/<version>`,标识请求来源 |
-| **结果有缓存** | 24 小时内存缓存(同请求不重发),减轻 iconfont 服务器负担 |
-| **偶尔 5xx** | iconfont 不是正式公开 API,可能临时挂;遇到就稍后重试 |
-| **图标版权** | iconfont 上的图标由用户上传,商用前请确认原作者授权 |
+| 规则                  | 说明                                                         |
+| --------------------- | ------------------------------------------------------------ |
+| **不需登录/不需 key** | 公开搜索 API 任何人都能用                                    |
+| **请求带 UA**         | 本服务固定 `User-Agent: mcp-iconfont/<version>`,标识请求来源 |
+| **结果有缓存**        | 24 小时内存缓存(同请求不重发),减轻 iconfont 服务器负担       |
+| **偶尔 5xx**          | iconfont 不是正式公开 API,可能临时挂;遇到就稍后重试          |
+| **图标版权**          | iconfont 上的图标由用户上传,商用前请确认原作者授权           |
 
 ## ⚙️ 环境变量
 
-| 变量 | 必填 | 说明 |
-|------|------|------|
-| (无) | — | 公开 API,**不需要任何 key / token** |
+| 变量 | 必填 | 说明                                |
+| ---- | ---- | ----------------------------------- |
+| (无) | —    | 公开 API,**不需要任何 key / token** |
 
 ## 📋 参数参考
 
 ### `search_icons`
 
-| 参数 | 类型 | 备注 |
-|------|------|------|
-| `q` | string | 搜索词,**必填**,1-100 字 |
-| `type` | enum | `"icon"` 或 `"illustration"`,**必填** |
-| `limit` | int | 1-60,默认 20 |
-| `sortType` | enum | `"updated_at"`(默认) / `"popular"` |
-| `fills` | enum | `""`(全部) / `"0"` / `"1"` |
-| `line` / `fill` / `flat` / `hand` / `simple` / `complex` | enum | `"1"` 启用该风格过滤,`""`(默认)不限 |
+| 参数                                                     | 类型   | 备注                                  |
+| -------------------------------------------------------- | ------ | ------------------------------------- |
+| `q`                                                      | string | 搜索词,**必填**,1-100 字              |
+| `type`                                                   | enum   | `"icon"` 或 `"illustration"`,**必填** |
+| `limit`                                                  | int    | 1-60,默认 20                          |
+| `sortType`                                               | enum   | `"updated_at"`(默认) / `"popular"`    |
+| `fills`                                                  | enum   | `""`(全部) / `"0"` / `"1"`            |
+| `line` / `fill` / `flat` / `hand` / `simple` / `complex` | enum   | `"1"` 启用该风格过滤,`""`(默认)不限   |
 
 返回字段(以 icon 为例):
+
 ```json
 {
   "type": "icon",
@@ -183,8 +186,6 @@ AI 调 `search_icons(q="房子", type="illustration")`,每条结果直接带内�
 ```
 
 插画结果每条含 `svg`(内联 SVG 字符串,和图标一致)、`preview_image`、`width`/`height` 等字段;`illustration_3d` 及抓取失败的条目 `svg` 为 `null`。
-
-> ℹ️ 插画的 SVG 由工具在服务端带 `Referer: https://www.iconfont.cn/` 抓取后内联(iconfont CDN 对这些文件有防盗链,裸链会 403)。因此插画搜索会为每条结果多发一次下载,**更慢、返回更大**,建议插画用较小的 `limit`。
 
 ## 🧪 开发 & 调试
 

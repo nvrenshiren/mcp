@@ -8,9 +8,9 @@
 
 ## ✨ Tools
 
-| Tool | Description |
-|------|-------------|
-| `search_icons` | Search icons or illustrations by keyword. Chinese queries work best. |
+| Tool           | Description                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `search_icons` | Search icons or illustrations by keyword; both come back as inline SVG. Chinese queries work best. |
 
 ## 🚀 Quick start
 
@@ -130,34 +130,35 @@ The AI calls `search_icons(q="房子", type="illustration")`; each result comes 
 
 ## ⚠️ iconfont ToS notes
 
-| Rule | Detail |
-|------|--------|
-| **No login, no key** | The public search API is open to anyone. |
-| **Identify yourself** | This server sets `User-Agent: mcp-iconfont/<version>` on every request. |
-| **24h in-memory cache** | Identical queries don't hit iconfont repeatedly. |
-| **Occasional 5xx** | iconfont's search API is unofficial and can hiccup — retry after a few seconds. |
-| **Icon licensing** | Icons are user-uploaded; verify the original author's license before commercial use. |
+| Rule                    | Detail                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| **No login, no key**    | The public search API is open to anyone.                                             |
+| **Identify yourself**   | This server sets `User-Agent: mcp-iconfont/<version>` on every request.              |
+| **24h in-memory cache** | Identical queries don't hit iconfont repeatedly.                                     |
+| **Occasional 5xx**      | iconfont's search API is unofficial and can hiccup — retry after a few seconds.      |
+| **Icon licensing**      | Icons are user-uploaded; verify the original author's license before commercial use. |
 
 ## ⚙️ Environment
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| (none) | — | Public API — no key, no token. |
+| Variable | Required | Description                    |
+| -------- | -------- | ------------------------------ |
+| (none)   | —        | Public API — no key, no token. |
 
 ## 📋 Parameter reference
 
 ### `search_icons`
 
-| Param | Type | Notes |
-|-------|------|-------|
-| `q` | string | **Required**, 1-100 chars. Chinese recommended. |
-| `type` | enum | `"icon"` or `"illustration"`, **required** |
-| `limit` | int | 1-60, default 20 |
-| `sortType` | enum | `"updated_at"` (default) / `"popular"` |
-| `fills` | enum | `""` (any) / `"0"` / `"1"` |
-| `line` / `fill` / `flat` / `hand` / `simple` / `complex` | enum | `"1"` to require that style, `""` (default) for any |
+| Param                                                    | Type   | Notes                                               |
+| -------------------------------------------------------- | ------ | --------------------------------------------------- |
+| `q`                                                      | string | **Required**, 1-100 chars. Chinese recommended.     |
+| `type`                                                   | enum   | `"icon"` or `"illustration"`, **required**          |
+| `limit`                                                  | int    | 1-60, default 20                                    |
+| `sortType`                                               | enum   | `"updated_at"` (default) / `"popular"`              |
+| `fills`                                                  | enum   | `""` (any) / `"0"` / `"1"`                          |
+| `line` / `fill` / `flat` / `hand` / `simple` / `complex` | enum   | `"1"` to require that style, `""` (default) for any |
 
 Icon result shape:
+
 ```json
 {
   "type": "icon",
@@ -180,8 +181,6 @@ Icon result shape:
 ```
 
 Each illustration result carries an inline `svg` string (same shape as icons), plus `preview_image`, `width`/`height`, etc. `illustration_3d` items, or items whose fetch failed, have `svg: null`.
-
-> ℹ️ Illustration SVGs are fetched server-side with a `Referer: https://www.iconfont.cn/` header and inlined (iconfont's CDN hotlink-protects these files — a bare GET returns 403). This means an illustration search issues one extra download per result, so it's **slower and larger** — prefer a small `limit`.
 
 ## 🧪 Development
 

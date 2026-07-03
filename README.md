@@ -28,6 +28,7 @@
 |------|------|------|
 | [`@dawipong/mcp-pixabay`](packages/pixabay) | 调 [Pixabay API](https://pixabay.com/api/docs/) 搜免费图片/视频 | [![npm](https://img.shields.io/npm/v/@dawipong/mcp-pixabay.svg)](https://www.npmjs.com/package/@dawipong/mcp-pixabay) |
 | [`@dawipong/mcp-undraw`](packages/undraw) | 拉 [unDraw](https://undraw.co/) 1700+ 开源 SVG 插画,支持染色,无需 API key | [![npm](https://img.shields.io/npm/v/@dawipong/mcp-undraw.svg)](https://www.npmjs.com/package/@dawipong/mcp-undraw) |
+| [`@dawipong/mcp-iconfont`](packages/iconfont) | 包 [iconfont.cn](https://www.iconfont.cn/) 公开搜索 API — 搜免费图标/插画,图标与插画都内联返回 SVG,无需登录 / 无需 key | [![npm](https://img.shields.io/npm/v/@dawipong/mcp-iconfont.svg)](https://www.npmjs.com/package/@dawipong/mcp-iconfont) |
 | [`@dawipong/mcp-github`](packages/github) | 包 [`gh` CLI](https://cli.github.com/) — 读 PR / Issue / Actions runs / **workflow 日志**,read-only 安全 | [![npm](https://img.shields.io/npm/v/@dawipong/mcp-github.svg)](https://www.npmjs.com/package/@dawipong/mcp-github) |
 
 ## 🏗️ 仓库结构
