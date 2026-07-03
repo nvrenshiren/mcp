@@ -3,6 +3,7 @@ import {
   CACHE_MAX_ENTRIES,
   CACHE_TTL_MS,
   DEFAULT_PAGE_SIZE,
+  ICONFONT_REFERER,
   ICONFONT_USER_AGENT,
   ILLUSTRATION_SEARCH_ENDPOINT,
   ICON_SEARCH_ENDPOINT,
@@ -10,6 +11,7 @@ import {
   MIN_PAGE_SIZE,
   SORT_TYPES,
   STYLE_FILTERS,
+  SVG_FETCH_CONCURRENCY,
   type StyleFilter,
   type SortType,
 } from "./constants.js";
@@ -49,8 +51,12 @@ export class IconfontClient {
     this.fetchImpl = fetchImpl;
   }
 
-  async searchIcons(input: SearchInput): Promise<{ total: number; hits: CompactIcon[] }> {
-    const { cacheKey, body } = this.buildRequest(input, { includeStyleFilters: true });
+  async searchIcons(
+    input: SearchInput
+  ): Promise<{ total: number; hits: CompactIcon[] }> {
+    const { cacheKey, body } = this.buildRequest(input, {
+      includeStyleFilters: true,
+    });
     const cached = this.cacheGet<IconSearchResponse>(`icon:${cacheKey}`);
     if (cached) return compactIcon(cached);
 
@@ -69,11 +75,15 @@ export class IconfontClient {
   }
 
   async searchIllustrations(
-    input: SearchInput,
+    input: SearchInput
   ): Promise<{ total: number; hits: CompactIllustration[] }> {
-    const { cacheKey, body } = this.buildRequest(input, { includeStyleFilters: false });
-    const cached = this.cacheGet<IllustrationSearchResponse>(`illustration:${cacheKey}`);
-    if (cached) return compactIllustration(cached);
+    const { cacheKey, body } = this.buildRequest(input, {
+      includeStyleFilters: false,
+    });
+    const cached = this.cacheGet<IllustrationSearchResponse>(
+      `illustration:${cacheKey}`
+    );
+    if (cached) return this.compactIllustration(cached);
 
     const res = await this.fetchImpl(ILLUSTRATION_SEARCH_ENDPOINT, {
       method: "POST",
@@ -84,33 +94,43 @@ export class IconfontClient {
       },
       body,
     });
-    const json = await this.handleResponse<IllustrationSearchResponse>(res, "illustration");
+    const json = await this.handleResponse<IllustrationSearchResponse>(
+      res,
+      "illustration"
+    );
     this.cacheSet(`illustration:${cacheKey}`, json);
-    return compactIllustration(json);
+    return this.compactIllustration(json);
   }
 
-  async getIllustrationSvg(url: string): Promise<string> {
-    const absoluteUrl = toAbsoluteUrl(url);
-    const cached = this.svgCache.get(absoluteUrl);
+  /**
+   * Download the raw SVG markup for an illustration file. iconfont's CDN
+   * hotlink-protects these URLs (a bare GET returns 403), so we must send a
+   * Referer header. Results are cached for CACHE_TTL_MS.
+   */
+  private async fetchSvg(url: string): Promise<string> {
+    const cached = this.svgCache.get(url);
     if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-    const res = await this.fetchImpl(absoluteUrl, {
-      headers: { "User-Agent": ICONFONT_USER_AGENT, Accept: "image/svg+xml,*/*" },
+    const res = await this.fetchImpl(url, {
+      headers: {
+        "User-Agent": ICONFONT_USER_AGENT,
+        Referer: ICONFONT_REFERER,
+        Accept: "image/svg+xml,*/*",
+      },
     });
     if (!res.ok) {
-      const body = await res.text().catch(() => "");
       throw new IconfontError(
-        `iconfont HTTP ${res.status} ${res.statusText}${body ? `: ${body.slice(0, 200)}` : ""}`,
+        `iconfont HTTP ${res.status} ${res.statusText} while fetching SVG`
       );
     }
     const svg = await res.text();
-    this.svgCacheSet(absoluteUrl, svg);
+    this.svgCacheSet(url, svg);
     return svg;
   }
 
   private buildRequest(
     input: SearchInput,
-    opts: { includeStyleFilters: boolean },
+    opts: { includeStyleFilters: boolean }
   ): { cacheKey: string; body: string } {
     const cacheParams = new URLSearchParams();
     cacheParams.set("q", input.q);
@@ -135,32 +155,88 @@ export class IconfontClient {
   }
 
   private normalizeLimit(limit?: number): number {
-    if (typeof limit !== "number" || Number.isNaN(limit)) return DEFAULT_PAGE_SIZE;
+    if (typeof limit !== "number" || Number.isNaN(limit))
+      return DEFAULT_PAGE_SIZE;
     return Math.max(MIN_PAGE_SIZE, Math.min(MAX_PAGE_SIZE, Math.floor(limit)));
   }
 
   private normalizeSortType(s?: SortType): string {
-    return s && (SORT_TYPES as readonly string[]).includes(s) ? s : "updated_at";
+    return s && (SORT_TYPES as readonly string[]).includes(s)
+      ? s
+      : "updated_at";
   }
 
   private normalizeStyleFilter(v: "" | "1" | undefined): "" | "1" {
     return v === "1" ? "1" : "";
   }
 
-  private async handleResponse<T>(res: Response, kind: "icon" | "illustration"): Promise<T> {
+  private async handleResponse<T>(
+    res: Response,
+    kind: "icon" | "illustration"
+  ): Promise<T> {
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       throw new IconfontError(
-        `iconfont HTTP ${res.status} ${res.statusText}${body ? `: ${body.slice(0, 200)}` : ""}`,
+        `iconfont HTTP ${res.status} ${res.statusText}${
+          body ? `: ${body.slice(0, 200)}` : ""
+        }`
       );
     }
-    const json = (await res.json()) as { code: number; message?: string; data?: unknown };
+    const json = (await res.json()) as {
+      code: number;
+      message?: string;
+      data?: unknown;
+    };
     if (json.code !== 200) {
       throw new IconfontError(
-        `iconfont ${kind} API error: ${json.message ?? "unknown"} (code ${json.code})`,
+        `iconfont ${kind} API error: ${json.message ?? "unknown"} (code ${
+          json.code
+        })`
       );
     }
     return json as T;
+  }
+
+  private async compactIllustration(
+    res: IllustrationSearchResponse
+  ): Promise<{ total: number; hits: CompactIllustration[] }> {
+    const hits = await mapWithConcurrency(
+      res.data.icons.filter((n) => n.origin_file?.includes("svg")),
+      SVG_FETCH_CONCURRENCY,
+      (raw) => this.compactIllustrationItem(raw)
+    );
+    return { total: res.data.count, hits };
+  }
+
+  /**
+   * Illustrations carry their SVG as a URL (origin_file), not inline. We fetch
+   * it here so the returned `svg` field is a ready-to-use SVG string, matching
+   * the icon shape. illustration_3d has no SVG; a failed fetch yields null.
+   */
+  private async compactIllustrationItem(
+    raw: IllustrationRaw
+  ): Promise<CompactIllustration> {
+    const svgUrl =
+      raw.type === "illustration" && raw.origin_file
+        ? toAbsoluteUrl(raw.origin_file)
+        : null;
+    let svg: string | null = null;
+    if (svgUrl) {
+      try {
+        svg = await this.fetchSvg(svgUrl);
+      } catch {
+        svg = null;
+      }
+    }
+    return {
+      type: raw.type,
+      id: raw.id,
+      name: raw.name,
+      width: raw.width,
+      height: raw.height,
+      svg,
+      preview_image: raw.preview_image,
+    };
   }
 
   private cacheGet<T>(key: string): T | null {
@@ -194,20 +270,13 @@ export class IconfontClient {
   }
 }
 
-function compactIcon(res: IconSearchResponse): { total: number; hits: CompactIcon[] } {
-  return {
-    total: res.data.count,
-    hits: res.data.icons.map(compactIconItem),
-  };
-}
-
-function compactIllustration(res: IllustrationSearchResponse): {
+function compactIcon(res: IconSearchResponse): {
   total: number;
-  hits: CompactIllustration[];
+  hits: CompactIcon[];
 } {
   return {
     total: res.data.count,
-    hits: res.data.icons.map(compactIllustrationItem),
+    hits: res.data.icons.map(compactIconItem),
   };
 }
 
@@ -226,15 +295,21 @@ function compactIconItem(raw: IconRaw): CompactIcon {
   };
 }
 
-function compactIllustrationItem(raw: IllustrationRaw): CompactIllustration {
-  const isSvgType = raw.type === "illustration" && !!raw.origin_file;
-  return {
-    type: raw.type,
-    id: raw.id,
-    name: raw.name,
-    width: raw.width,
-    height: raw.height,
-    svg_url: isSvgType && raw.origin_file ? toAbsoluteUrl(raw.origin_file) : null,
-    preview_image: raw.preview_image,
-  };
+/** Run `fn` over `items` with at most `limit` in flight, preserving order. */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workerCount = Math.max(1, Math.min(limit, items.length));
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index]!);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }

@@ -171,39 +171,77 @@ describe("@dawipong/mcp-iconfont", () => {
     assert.match(calls[0]!, /\/api\/icon\/search\.json/);
   });
 
-  it("searchIllustrations routes to illustration endpoint only", async () => {
-    let capturedUrl = "";
-    const fakeFetch = async (url: string | URL | Request) => {
-      capturedUrl = typeof url === "string" ? url : url.toString();
-      return new Response(JSON.stringify(makeIllustrationResponse()), { status: 200 });
+  it("searchIllustrations inlines the SVG, fetched with a Referer header", async () => {
+    const svgBody = '<svg viewBox="0 0 10 10"><rect width="10" height="10" /></svg>';
+    let searchUrl = "";
+    let svgUrl = "";
+    let svgReferer = "";
+    const fakeFetch = async (url: string | URL | Request, init?: RequestInit) => {
+      const u = typeof url === "string" ? url : url.toString();
+      if (u.includes("/api/illustration/search.json")) {
+        searchUrl = u;
+        return new Response(JSON.stringify(makeIllustrationResponse()), { status: 200 });
+      }
+      svgUrl = u;
+      svgReferer = String((init?.headers as Record<string, string> | undefined)?.Referer ?? "");
+      return new Response(svgBody, {
+        status: 200,
+        headers: { "Content-Type": "image/svg+xml" },
+      });
     };
     const client = new IconfontClient(fakeFetch as typeof fetch);
     const res = await client.searchIllustrations({ q: "房子" });
 
-    assert.match(capturedUrl, /\/api\/illustration\/search\.json/);
-    assert.equal(res.hits.length, 1);
+    assert.match(searchUrl, /\/api\/illustration\/search\.json/);
+    assert.equal(svgUrl, "https://iconfont.alicdn.com/p/illus/file/x.svg");
+    assert.equal(svgReferer, "https://www.iconfont.cn/");
     const hit = res.hits[0]!;
     assert.equal(hit.type, "illustration");
-    assert.equal(hit.svg_url, "https://iconfont.alicdn.com/p/illus/file/x.svg");
+    assert.equal(hit.svg, svgBody);
+    assert.ok(!("svg_url" in hit));
   });
 
-  it("illustration_3d has no svg_url", async () => {
-    const fakeFetch = async () =>
-      new Response(
-        JSON.stringify(
-          makeIllustrationResponse({
-            type: "illustration_3d",
-            origin_file: null,
-            source_file: "//iconfont.alicdn.com/auth/x.blend",
-            ext: ".png",
-          }),
-        ),
-        { status: 200 },
-      );
+  it("illustration_3d (no origin_file) is filtered out and triggers no SVG fetch", async () => {
+    let svgFetches = 0;
+    const fakeFetch = async (url: string | URL | Request) => {
+      const u = typeof url === "string" ? url : url.toString();
+      if (u.includes("/api/illustration/search.json")) {
+        return new Response(
+          JSON.stringify(
+            makeIllustrationResponse({
+              type: "illustration_3d",
+              origin_file: null,
+              source_file: "//iconfont.alicdn.com/auth/x.blend",
+              ext: ".png",
+            }),
+          ),
+          { status: 200 },
+        );
+      }
+      svgFetches++;
+      return new Response("<svg/>", { status: 200 });
+    };
     const client = new IconfontClient(fakeFetch as typeof fetch);
     const res = await client.searchIllustrations({ q: "房子" });
-    assert.equal(res.hits[0]!.type, "illustration_3d");
-    assert.equal(res.hits[0]!.svg_url, null);
+    // Only items with an SVG origin_file survive the filter; the 3d item is dropped.
+    assert.equal(res.hits.length, 0);
+    assert.equal(svgFetches, 0);
+    // total still reflects the raw API count, not the filtered hit count.
+    assert.equal(res.total, 1);
+  });
+
+  it("a failing SVG fetch yields svg=null but the search still succeeds", async () => {
+    const fakeFetch = async (url: string | URL | Request) => {
+      const u = typeof url === "string" ? url : url.toString();
+      if (u.includes("/api/illustration/search.json")) {
+        return new Response(JSON.stringify(makeIllustrationResponse()), { status: 200 });
+      }
+      return new Response("forbidden", { status: 403, statusText: "Forbidden" });
+    };
+    const client = new IconfontClient(fakeFetch as typeof fetch);
+    const res = await client.searchIllustrations({ q: "房子" });
+    assert.equal(res.hits.length, 1);
+    assert.equal(res.hits[0]!.svg, null);
   });
 
   it("non-2xx HTTP surfaces an error with status code", async () => {
@@ -239,34 +277,5 @@ describe("@dawipong/mcp-iconfont", () => {
 
     await client.searchIcons({ q: "别的" });
     assert.equal(calls, 2);
-  });
-
-  it("getIllustrationSvg fetches the URL and caches the result", async () => {
-    let calls = 0;
-    const svgBody = '<svg viewBox="0 0 100 100"><circle r="50"/></svg>';
-    const fakeFetch = async () => {
-      calls++;
-      return new Response(svgBody, {
-        status: 200,
-        headers: { "Content-Type": "image/svg+xml" },
-      });
-    };
-    const client = new IconfontClient(fakeFetch as typeof fetch);
-    const a = await client.getIllustrationSvg("https://iconfont.alicdn.com/x.svg");
-    const b = await client.getIllustrationSvg("https://iconfont.alicdn.com/x.svg");
-    assert.equal(a, svgBody);
-    assert.equal(b, svgBody);
-    assert.equal(calls, 1, "second identical call should hit cache");
-  });
-
-  it("getIllustrationSvg converts protocol-relative URLs", async () => {
-    let capturedUrl = "";
-    const fakeFetch = async (url: string | URL | Request) => {
-      capturedUrl = typeof url === "string" ? url : url.toString();
-      return new Response("<svg/>", { status: 200 });
-    };
-    const client = new IconfontClient(fakeFetch as typeof fetch);
-    await client.getIllustrationSvg("//iconfont.alicdn.com/x.svg");
-    assert.equal(capturedUrl, "https://iconfont.alicdn.com/x.svg");
   });
 });

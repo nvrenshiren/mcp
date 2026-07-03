@@ -102,6 +102,7 @@ export interface CompactIllustration {
   name: string;
   width: number | null;
   height: number | null;
-  svg_url: string | null;
+  /** Inlined SVG source, fetched server-side with a Referer header. null for illustration_3d or if the fetch failed. */
+  svg: string | null;
   preview_image: string;
 }

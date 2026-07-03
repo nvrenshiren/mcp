@@ -11,7 +11,6 @@
 | Tool | Description |
 |------|-------------|
 | `search_icons` | Search icons or illustrations by keyword. Chinese queries work best. |
-| `get_illustration_svg` | Fetch the raw SVG for an illustration. (Icons already return SVG inline.) |
 
 ## 🚀 Quick start
 
@@ -127,7 +126,7 @@ The AI calls `search_icons(q="房子", type="icon")`, picks one from the results
 
 > "Also grab some house-themed illustrations for a 404 page."
 
-The AI calls `search_icons(q="房子", type="illustration")`, then `get_illustration_svg(url)` for each chosen result.
+The AI calls `search_icons(q="房子", type="illustration")`; each result comes back with an inline `svg` string (the tool already fetched it server-side with the required `Referer`), just like icons — paste the `<svg>` straight into your code. `illustration_3d` items, or items whose fetch failed, have `svg: null`.
 
 ## ⚠️ iconfont ToS notes
 
@@ -180,13 +179,9 @@ Icon result shape:
 }
 ```
 
-### `get_illustration_svg`
+Each illustration result carries an inline `svg` string (same shape as icons), plus `preview_image`, `width`/`height`, etc. `illustration_3d` items, or items whose fetch failed, have `svg: null`.
 
-| Param | Type | Notes |
-|-------|------|-------|
-| `url` | string | The `svg_url` from a `search_icons` illustration result. **Required.** |
-
-Returns: raw `<svg>...</svg>` string.
+> ℹ️ Illustration SVGs are fetched server-side with a `Referer: https://www.iconfont.cn/` header and inlined (iconfont's CDN hotlink-protects these files — a bare GET returns 403). This means an illustration search issues one extra download per result, so it's **slower and larger** — prefer a small `limit`.
 
 ## 🧪 Development
 

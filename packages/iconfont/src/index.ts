@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { IconfontClient, IconfontError } from "./iconfont.js";
+import { IconfontClient } from "./iconfont.js";
 import type { SearchInput } from "./types.js";
 
 const pkg = JSON.parse(
@@ -36,7 +36,7 @@ export function createServer(client: IconfontClient = new IconfontClient()): Mcp
     {
       title: "Search icons or illustrations on iconfont.cn",
       description:
-        "Search the public iconfont.cn library by keyword. Supports both icons (single-color vector glyphs, used in UI) and illustrations (larger scenes / empty states). Chinese queries work best — iconfont tags are predominantly Chinese. Returns compact results: id, name, font_class (for icons), unicode (for icons), fills count, width/height, and either inline SVG (icons) or an svg_url to fetch via get_illustration_svg (illustrations). No login or API key required. The iconfont API occasionally returns 5xx — if that happens, retry after a few seconds.",
+        "Search the public iconfont.cn library by keyword. Supports both icons (single-color vector glyphs, used in UI) and illustrations (larger scenes / empty states). Chinese queries work best — iconfont tags are predominantly Chinese. Returns compact results: id, name, font_class (for icons), unicode (for icons), fills count, width/height, and an inline `svg` string for both icons and illustrations. Illustration SVGs are fetched server-side (the tool sends the required Referer header) and inlined into the same `svg` field — no extra download step. illustration_3d items, or items whose fetch failed, have `svg: null`. Because inlining downloads each illustration's SVG, illustration searches are slower and the response is larger — prefer a small limit. No login or API key required. The iconfont API occasionally returns 5xx — if that happens, retry after a few seconds.",
       inputSchema: {
         q: z.string().min(1).max(100).describe("Search keyword. Chinese recommended."),
         type: z.enum(["icon", "illustration"]).describe(
@@ -74,26 +74,6 @@ export function createServer(client: IconfontClient = new IconfontClient()): Mcp
         }
         const res = await client.searchIllustrations(params);
         return jsonResult({ type: "illustration", ...res });
-      } catch (err) {
-        return errorResult(err);
-      }
-    },
-  );
-
-  server.registerTool(
-    "get_illustration_svg",
-    {
-      title: "Fetch the SVG source for an illustration",
-      description:
-        "Download the raw SVG markup for an illustration by its iconfont URL (the svg_url field returned by search_icons). Illustrations carry their SVG only as a URL — this tool fetches it. Not needed for icons: search_icons already returns inline SVG for them.",
-      inputSchema: {
-        url: z.string().url().describe("The svg_url from a search_icons illustration result."),
-      },
-    },
-    async ({ url }) => {
-      try {
-        const svg = await client.getIllustrationSvg(url);
-        return { content: [{ type: "text" as const, text: svg }] };
       } catch (err) {
         return errorResult(err);
       }

@@ -11,7 +11,6 @@
 | 工具 | 说明 |
 |------|------|
 | `search_icons` | 按关键词搜索图标或插画。中文查询效果最佳(图标名多是中文) |
-| `get_illustration_svg` | 拿插画的 SVG 源码(图标已经 inline 返回,不需要再调) |
 
 ## 🚀 快速开始
 
@@ -130,7 +129,7 @@ AI 会调 `search_icons(q="房子", type="icon")`,从结果里挑一个,直接�
 
 > "再找几张房子主题的插画,做 404 页用。"
 
-AI 调 `search_icons(q="房子", type="illustration")`,返回若干 `svg_url`。再调 `get_illustration_svg(url)` 拿到完整 SVG 源码。
+AI 调 `search_icons(q="房子", type="illustration")`,每条结果直接带内联的 `svg` 字符串(工具已在服务端带 `Referer` 抓好),和图标一样,拿 `<svg>` 贴进代码即用。`illustration_3d` 或抓取失败的条目 `svg` 为 `null`。
 
 ## ⚠️ iconfont 服务条款要点
 
@@ -183,13 +182,9 @@ AI 调 `search_icons(q="房子", type="illustration")`,返回若干 `svg_url`。
 }
 ```
 
-### `get_illustration_svg`
+插画结果每条含 `svg`(内联 SVG 字符串,和图标一致)、`preview_image`、`width`/`height` 等字段;`illustration_3d` 及抓取失败的条目 `svg` 为 `null`。
 
-| 参数 | 类型 | 备注 |
-|------|------|------|
-| `url` | string | `search_icons` 插画结果里的 `svg_url` 字段,**必填** |
-
-返回:`<svg>...</svg>` 完整源码(text)。
+> ℹ️ 插画的 SVG 由工具在服务端带 `Referer: https://www.iconfont.cn/` 抓取后内联(iconfont CDN 对这些文件有防盗链,裸链会 403)。因此插画搜索会为每条结果多发一次下载,**更慢、返回更大**,建议插画用较小的 `limit`。
 
 ## 🧪 开发 & 调试
 
