@@ -5,7 +5,7 @@
 ## 开发环境
 
 - Node.js >= 20 (推荐用 `nvm use` 读 `.nvmrc`)
-- pnpm >= 9
+- pnpm >= 11
 
 ```bash
 git clone https://github.com/nvrenshiren/mcp.git
