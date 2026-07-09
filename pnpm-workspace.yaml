@@ -1,2 +1,8 @@
 packages:
   - "packages/*"
+
+# pnpm 11+ 移除了 package.json 里的 "pnpm" 字段,
+# 所有 settings 移到这里。allowBuilds 替代 pnpm 10 的 onlyBuiltDependencies,
+# 没列出的包默认禁止 postinstall。
+allowBuilds:
+  esbuild: true
