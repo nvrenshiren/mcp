@@ -1,6 +1,6 @@
 {
   "name": "@dawipong/mcp-iconfont",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "MCP server wrapping iconfont.cn's public search API — search free vector icons and illustrations from inside any MCP client, no login required",
   "keywords": [
     "mcp",
